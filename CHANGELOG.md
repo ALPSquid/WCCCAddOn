@@ -1,3 +1,14 @@
+# v1.7.18
+* Corrected instances of "Worgen" on the Forever UI to "Gnome".
+* Clarified elves on Forever to be Night Elves.
+
+# v1.7.17
+* Forever name fixes.
+
+# v1.7.16
+* Updated for Forever
+* Added Clubbing Collection (coming soon)
+
 # v1.7.14
 * Updated for 12.1.0
 
