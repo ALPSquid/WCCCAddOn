@@ -141,10 +141,10 @@ end
 --- @return boolean true if the specified zone entries are equal in content. i.e. refer to the same zone.
 ---
 function ClubbingCollection:ZoneEntryEquals(zoneEntryA, zoneEntryB)
-    if zoneEntryA == nil then
-        if zoneEntryB == nil then
-            return true
-        end
+    if zoneEntryA == nil and zoneEntryB == nil then
+        return true
+    end
+    if zoneEntryA == nil or zoneEntryB == nil then
         return false
     end
     return zoneEntryA.type == zoneEntryB.type and zoneEntryA.id == zoneEntryB.id
