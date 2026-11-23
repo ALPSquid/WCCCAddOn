@@ -8,7 +8,7 @@ local _, ns = ...
 local WCCCAD = ns.WCCCAD
 local ClubbingCollection = WCCCAD:GetModule("WCCC_ClubbingCollection")
 ClubbingCollection.CollectionUI = {}
-ClubbingCollection.CollectionUI.selectedZoneID = nil
+ClubbingCollection.CollectionUI.selectedZoneEntry = nil
 
 ClubbingCollection.CollectionUI.DEFAULT_ICON = "Interface\\Icons\\INV_HOLIDAY_BEERFEST_BEERFESTTROPHY"
 
@@ -25,8 +25,8 @@ end
 --- Select the zone to filter by. If nil, all entries will be shown.
 --- UI is refreshed automatically as part of this function.
 ---
-function ClubbingCollection.CollectionUI:SelectZone(zoneID)
-    self.selectedZoneID = zoneID
+function ClubbingCollection.CollectionUI:SelectZone(zoneEntry)
+    self.selectedZoneEntry = zoneEntry
     self:Refresh()
 end
 
@@ -40,11 +40,11 @@ function ClubbingCollection.CollectionUI:ScrollToEntry(unitID)
 
     local collectionEntry = ClubbingCollection:GetCollectionEntryForUnit(unitID)
     -- Disable the current filter if the achievement is hidden.
-    if self.selectedZoneID ~= nil then
-        if collectionEntry.restrictions == nil or #collectionEntry.restrictions.zones <= 0 then
+    if self.selectedZoneEntry ~= nil then
+        if #collectionEntry.zones <= 0 then
             self:SelectZone(nil)
         else
-            if not ns.utils.TableContains(collectionEntry.restrictions.zones, self.selectedZoneID) then
+            if not ClubbingCollection:EntryHasZone(collectionEntry, self.selectedZoneEntry) then
                 self.SelectZone(nil)
             end
         end
@@ -61,15 +61,8 @@ function ClubbingCollection.CollectionUI:Refresh()
 end
 
 function ClubbingCollection.CollectionUI:PostCollectionTo(channel)
-    local totalEntries = 0
-    local collectedEntries = 0
-    for _, collectionEntry in pairs(ClubbingCollection:GetCollectionEntries()) do
-        totalEntries = totalEntries + 1
-        if ClubbingCollection:IsCollected(collectionEntry.unitID) then
-            collectedEntries = collectedEntries + 1
-        end
-    end
-
+    local totalEntries = ClubbingCollection:GetTotalCollectionEntries()
+    local collectedEntries = ClubbingCollection:GetTotalEntriesCollected()
     if collectedEntries >= totalEntries then
         C_ChatInfo.SendChatMessage(format("I've clubbed all %i targets in my Clubbing Collection! I am the mightiest clubber of them all!", totalEntries), channel)
     else
@@ -90,5 +83,5 @@ function CC_CollectionUIMixin:OnLoad()
 end
 
 function CC_CollectionUIMixin:OnShow()
-    ClubbingCollection.CollectionUI:SelectZone(ClubbingCollection.CollectionUI.selectedZoneID)
+    ClubbingCollection.CollectionUI:SelectZone(ClubbingCollection.CollectionUI.selectedZoneEntry)
 end

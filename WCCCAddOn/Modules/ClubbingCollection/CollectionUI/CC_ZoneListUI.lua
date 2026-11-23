@@ -24,7 +24,7 @@ function CC_ZoneEntryMixin:Init(elementData)
 end
 
 function CC_ZoneEntryMixin:Refresh()
-    local entries = ClubbingCollection:GetZoneCollectionEntries(self.data.zoneID)
+    local entries = ClubbingCollection:GetZoneCollectionEntries(self.data.zoneEntry)
     local collectedCount = 0
     for _, collectionEntry in ipairs(entries) do
         if ClubbingCollection:IsCollected(collectionEntry.unitID) then
@@ -94,8 +94,8 @@ function CC_ZoneListMixin:OnZoneSelectionChanged(elementData, selected)
     if button then
         button:SetSelected(selected)
     end
-    if selected and ClubbingCollection.CollectionUI.selectedZoneID ~= elementData.zoneID then
-        self.ClubbingCollection.CollectionUI:SelectZone(elementData.zoneID)
+    if selected and not ClubbingCollection:ZoneEntryEquals(ClubbingCollection.CollectionUI.selectedZoneEntry, elementData.zoneEntry) then
+        self.ClubbingCollection.CollectionUI:SelectZone(elementData.zoneEntry)
     end
 end
 
@@ -113,7 +113,7 @@ function CC_ZoneListMixin:Refresh()
         self:BuildZoneList()
     end
     -- Update selected state.
-    local zoneElementData = self:GetElementDataForZone(self.ClubbingCollection.CollectionUI.selectedZoneID)
+    local zoneElementData = self:GetElementDataForZone(self.ClubbingCollection.CollectionUI.selectedZoneEntry)
     if zoneElementData == nil then
         self.selectionBehavior:DeselectSelectedElements()
         return
@@ -126,11 +126,11 @@ function CC_ZoneListMixin:Refresh()
 end
 
 ---
---- @return table @Scroll list element data for the specified zoneID, if it exists.
+--- @return table @Scroll list element data for the specified zoneEntry, if it exists.
 ---
-function CC_ZoneListMixin:GetElementDataForZone(zoneID)
+function CC_ZoneListMixin:GetElementDataForZone(zoneEntry)
     local _, zoneElementData = self.Container.ScrollBox:FindByPredicate(function(elementData)
-        return elementData.zoneID == zoneID
+        return ClubbingCollection:ZoneEntryEquals(elementData.zoneEntry, zoneEntry)
     end)
     return zoneElementData
 end
@@ -150,24 +150,23 @@ function CC_ZoneListMixin:BuildZoneList()
     {
         -- "All" entry
         {
-            zoneID = nil,
+            zoneEntry = nil,
             zoneName = "All",
             sortName = "_1"
         }
     }
 
     for _, collectionEntry in pairs(ClubbingCollection:GetCollectionEntries()) do
-        if collectionEntry.restrictions then
-            for _, zoneID in ipairs(collectionEntry.restrictions.zones) do
-                if addedZones[zoneID] == nil then
-                    local zoneName = C_Map.GetMapInfo(zoneID).name
-                    addedZones[zoneID] = true
-                    tinsert(zoneEntries, {
-                        zoneID = zoneID,
-                        zoneName = zoneName,
-                        sortName = ns.utils.StripLeadingWord("the", zoneName)
-                    })
-                end
+        for _, zoneEntry in ipairs(collectionEntry.zones) do
+            local trackingKey = zoneEntry.type.."_"..zoneEntry.id
+            if addedZones[trackingKey] == nil then
+                local zoneName = ClubbingCollection:GetZoneEntryName(zoneEntry)
+                addedZones[trackingKey] = true
+                tinsert(zoneEntries, {
+                    zoneEntry = zoneEntry,
+                    zoneName = zoneName,
+                    sortName = ns.utils.StripLeadingWord("the", zoneName)
+                })
             end
         end
     end
@@ -177,7 +176,7 @@ function CC_ZoneListMixin:BuildZoneList()
     dataProvider:SetSortComparator(SortComparator, addSortToChildren, skipSort)
     self.Container.ScrollBox:SetDataProvider(dataProvider)
 
-    local selectedNode = self:GetElementDataForZone(ClubbingCollection.CollectionUI.selectedZoneID)
+    local selectedNode = self:GetElementDataForZone(ClubbingCollection.CollectionUI.selectedZoneEntry)
     self.Container.ScrollBox:ScrollToElementData(selectedNode)
     self.selectionBehavior:SelectElementData(selectedNode)
     self.initialLoadComplete = true

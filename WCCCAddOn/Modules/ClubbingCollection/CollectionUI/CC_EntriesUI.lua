@@ -30,7 +30,7 @@ function CC_EntryMixin:Refresh()
         self.ClueLabel:SetText(self.collectionEntry.clue)
         self.ClueLabel:SetTextColor(0, 0, 0, 1);
         self.ClueLabel:SetShadowOffset(0, 0);
-        self.RestrictionsPrompt:SetShown(true)
+        self.RestrictionsPrompt:SetShown(self.collectionEntry.restrictions ~= nil)
         -- BG
         self.Background:SetTexture("Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal");
         self:SetBackdropBorderColor(1, 0.675, 0.125);
@@ -70,6 +70,12 @@ function CC_EntryMixin:OnEnter()
     GameTooltip:SetPoint("TOPLEFT", self, "TOPRIGHT")
     GameTooltip:SetText(ClubbingCollection:IsCollected(self.collectionEntry.unitID) and self.collectionEntry.targetName or "???")
     GameTooltip:AddLine(self.collectionEntry.clue, 0.8, 0.8, 0.8, true)
+    if #self.collectionEntry.zones > 0 then
+        GameTooltip:AddLine("Zones:", 0.6, 0.6, 0.6, false)
+        for _, zoneEntry in ipairs(self.collectionEntry.zones) do
+            GameTooltip:AddLine("  - " .. ClubbingCollection:GetZoneEntryName(zoneEntry), 0.6, 0.6, 0.6, false)
+        end
+    end
     if self.collectionEntry.restrictions then
         GameTooltip:AddLine("Requirements:", 0.6, 0.6, 0.6, false)
         if self.collectionEntry.restrictions.minLevel and self.collectionEntry.restrictions.minLevel > 0 then
@@ -79,13 +85,7 @@ function CC_EntryMixin:OnEnter()
             GameTooltip:AddLine("  - Max Level: " .. self.collectionEntry.restrictions.maxLevel, 0.6, 0.6, 0.6, false)
         end
         if self.collectionEntry.restrictions.bespokeDesc ~= nil then
-            GameTooltip:AddLine("  - " .. self.collectionEntry.bespokeDesc, 0.6, 0.6, 0.6, false)
-        end
-        if #self.collectionEntry.restrictions.zones > 0 then
-            GameTooltip:AddLine("  - Zones:", 0.6, 0.6, 0.6, false)
-            for _, zoneID in ipairs(self.collectionEntry.restrictions.zones) do
-                GameTooltip:AddLine("    - " .. C_Map.GetMapInfo(zoneID).name, 0.6, 0.6, 0.6, false)
-            end
+            GameTooltip:AddLine("  - " .. self.collectionEntry.restrictions.bespokeDesc, 0.6, 0.6, 0.6, false)
         end
     end
     GameTooltip:Show()
@@ -144,7 +144,7 @@ end
 ---
 function CC_EntriesListMixin:Refresh()
     if not self:IsVisible() then return end
-    local entries = ClubbingCollection:GetZoneCollectionEntries(ClubbingCollection.CollectionUI.selectedZoneID)
+    local entries = ClubbingCollection:GetZoneCollectionEntries(ClubbingCollection.CollectionUI.selectedZoneEntry)
     -- Not a very meaningful sort but at least keeps it consistent.
     -- We want to avoid sorting alphabetically since that gives away the name.
     local function SortComparator(a, b)
