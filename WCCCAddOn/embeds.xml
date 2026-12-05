@@ -14,4 +14,5 @@
     <Include file="Libs\AceHook-3.0\AceHook-3.0.xml"/>
     <Include file="Libs\AceLocale-3.0\AceLocale-3.0.xml"/>
     <Include file="Libs\LibOpenRaid\lib.xml [AllowLoadGameType standard]"/>
+    <Include file="Libs\HereBeDragons\HereBeDragons-2.0.lua"/>
 </Ui>

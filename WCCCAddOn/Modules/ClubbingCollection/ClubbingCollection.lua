@@ -32,6 +32,12 @@ local ClubbingCollection = WCCCAD:CreateModule("WCCC_ClubbingCollection", collec
 LibStub("AceEvent-3.0"):Embed(ClubbingCollection)
 ClubbingCollection.COLLECTION_UPDATED_EVENT = ClubbingCollection.moduleName .. "COLLECTION_UPDATED_EVENT"
 
+ClubbingCollection.consts = {}
+ClubbingCollection.consts.ZONE_ID_TYPE = {
+    UIMAP = 0,
+    INSTANCE = 1
+}
+
 function ClubbingCollection:InitializeModule()
     self:RegisterModuleSlashCommand("cc", self.CCCommand)
     self:RegisterModuleComm(COMM_KEY_GUILDY_COLLECTED_ENTRY, ClubbingCollection.OnGuildyCollectedEntryCommReceived)
@@ -64,9 +70,35 @@ end
 --- @returns static collections DB
 ---
 function ClubbingCollection:GetCollectionEntries()
-    return ClubbingCollection.CollectionEntries
+    return self.CollectionEntries
 end
 
+---
+--- @returns number Total collection entries in the DB.
+---
+ClubbingCollection.totalEntries = nil
+function ClubbingCollection:GetTotalCollectionEntries()
+    if self.totalEntries == nil then
+        self.totalEntries = 0
+        for _,_ in pairs(self:GetCollectionEntries()) do
+            self.totalEntries = self.totalEntries + 1
+        end
+    end
+    return self.totalEntries
+end
+
+---
+--- @returns number Total entries collected by the local player.
+---
+function ClubbingCollection:GetTotalEntriesCollected()
+    local collectedEntries = 0
+    for _, collectionEntry in pairs(self:GetCollectionEntries()) do
+        if self:IsCollected(collectionEntry.unitID) then
+            collectedEntries = collectedEntries + 1
+        end
+    end
+    return collectedEntries
+end
 ---
 --- @returns CollectionEntry|nil collection entry for the unit if one exists.
 ---
@@ -79,18 +111,13 @@ end
 ---
 --- @returns table<CollectionEntry> collection entries for the zone if any exist.
 ---
-function ClubbingCollection:GetZoneCollectionEntries(zoneID)
+function ClubbingCollection:GetZoneCollectionEntries(zoneEntry)
     local entries = {}
     for _, collectionEntry in pairs(self:GetCollectionEntries()) do
-        if zoneID == nil then
+        if zoneEntry == nil then
             tinsert(entries, collectionEntry)
-        elseif collectionEntry.restrictions then
-            for _, entryZoneID in ipairs(collectionEntry.restrictions.zones) do
-                if entryZoneID == zoneID then
-                    tinsert(entries, collectionEntry)
-                    break
-                end
-            end
+        elseif self:EntryHasZone(collectionEntry, zoneEntry) then
+            tinsert(entries, collectionEntry)
         end
     end
     return entries
@@ -108,6 +135,46 @@ end
 ---
 function ClubbingCollection:IsCollected(unitID)
     return self:GetCollectedEntryData(unitID) ~= nil
+end
+
+---
+--- @return boolean true if the specified zone entries are equal in content. i.e. refer to the same zone.
+---
+function ClubbingCollection:ZoneEntryEquals(zoneEntryA, zoneEntryB)
+    if zoneEntryA == nil and zoneEntryB == nil then
+        return true
+    end
+    if zoneEntryA == nil or zoneEntryB == nil then
+        return false
+    end
+    return zoneEntryA.type == zoneEntryB.type and zoneEntryA.id == zoneEntryB.id
+end
+
+---
+--- @return boolean true if the collection entry has a zone that matches the zone entry.
+---
+function ClubbingCollection:EntryHasZone(collectionEntry, zoneEntry)
+    for _, collectionEntryZone in pairs(collectionEntry.zones) do
+        if self:ZoneEntryEquals(collectionEntryZone, zoneEntry) then
+            return true
+        end
+    end
+    return false
+end
+
+---
+--- @return string Player facing name for a zone entry.
+---
+function ClubbingCollection:GetZoneEntryName(zoneEntry)
+    if not zoneEntry then
+        return "Unknown"
+    end
+    if zoneEntry.type == ClubbingCollection.consts.ZONE_ID_TYPE.UIMAP then
+        return C_Map.GetMapInfo(zoneEntry.id).name
+    elseif zoneEntry.type == ClubbingCollection.consts.ZONE_ID_TYPE.INSTANCE then
+        return GetRealZoneText(zoneEntry.id)
+    end
+    return "Unknown"
 end
 ---endregion
 
@@ -144,8 +211,10 @@ function ClubbingCollection:SetEntryCollected(collectionEntry)
     WCCCAD.UI:PrintAddOnMessage(format("Congratulations! You've added %s to your collection!", collectionEntry.targetName))
     local data =
     {
+        unitID = collectionEntry.unitID,
         targetName = collectionEntry.targetName,
-        playerName = UnitName("player"),
+        playerName = ns.utils.GetPlayerFacingName("player"),
+        totalCollected = self:GetTotalEntriesCollected(),
     }
     self:SendMessage(self.COLLECTION_UPDATED_EVENT)
     self:SendModuleComm(COMM_KEY_GUILDY_COLLECTED_ENTRY, data, ns.consts.CHAT_CHANNEL.GUILD)
@@ -155,8 +224,18 @@ function ClubbingCollection:SetEntryCollected(collectionEntry)
 end
 
 function ClubbingCollection:OnGuildyCollectedEntryCommReceived(data)
-    local message = format("%s has added %s to their Clubbing Collection!", data.playerName, data.targetName)
+    local totalEntries = self:GetTotalCollectionEntries()
+    local message = ""
+    -- Only show the name if this player has also collected it to avoid spoilers.
+    if self:IsCollected(data.unitID) == true then
+        message = format("%s has added %s to their Clubbing Collection! (%i/%i)", data.playerName, data.targetName, data.totalCollected, totalEntries)
+    else
+        message = format("%s has added an entry to their Clubbing Collection! (%i/%i)", data.playerName, data.totalCollected, totalEntries)
+    end
     WCCCAD.UI:PrintAddOnMessage(message, ns.consts.MSG_TYPE.GUILD)
+    if data.totalCollected >= totalEntries then
+        WCCCAD.UI:PrintAddOnMessage(format("%s has completed their Clubbing Collection!", data.playerName), ns.consts.MSG_TYPE.GUILD)
+    end
 end
 
 ---
@@ -187,8 +266,19 @@ function ClubbingCollection:CanCollectUnit(collectionEntry, unit)
         return false
     end
     -- Zone
-    if #restrictions.zones > 0 and not ns.utils.TableContains(restrictions.zones, C_Map.GetBestMapForUnit("player")) then
-        return false
+    if #collectionEntry.zones > 0 then
+        local uiMapZone = {
+            id = C_Map.GetBestMapForUnit("player"),
+            type = ClubbingCollection.consts.ZONE_ID_TYPE.UIMAP
+        }
+        local _,_,_,_,_,_,_,instanceID = GetInstanceInfo()
+        local instanceZone = {
+            id = instanceID,
+            type = ClubbingCollection.consts.ZONE_ID_TYPE.INSTANCE
+        }
+        if not self:EntryHasZone(collectionEntry, uiMapZone) and not self:EntryHasZone(collectionEntry, instanceZone) then
+            return false
+        end
     end
     -- Dynamic restrictions
     if restrictions.bespokeCondition ~= nil and not restrictions.bespokeCondition() then

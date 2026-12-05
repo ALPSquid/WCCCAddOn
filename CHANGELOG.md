@@ -1,3 +1,6 @@
+# v1.8.0
+* Added ability to defend/assault/claim campfires in Forever by clubbing Alliance near them.
+
 # v1.7.18
 * Corrected instances of "Worgen" on the Forever UI to "Gnome".
 * Clarified elves on Forever to be Night Elves.

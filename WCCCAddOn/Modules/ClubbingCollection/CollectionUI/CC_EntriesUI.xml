@@ -85,6 +85,9 @@
                 <FontString parentKey="ClueLabel" inherits="AchievementDescriptionFont" justifyH="CENTER">
                     <Anchors>
                         <Anchor point="TOP" relativeKey="$parent.NameLabel" relativePoint="BOTTOM" x="0" y="-10"/>
+                        <Anchor point="BOTTOM" relativePoint="BOTTOM" x="0" y="-15"/>
+                        <Anchor point="LEFT" relativePoint="LEFT" x="70"/>
+                        <Anchor point="RIGHT" relativePoint="RIGHT" x="-70"/>
                     </Anchors>
                 </FontString>
                 <FontString parentKey="RestrictionsPrompt" text="Hover to view requirements" inherits="GameFontDisableSmall" justifyH="CENTER">
