@@ -3,7 +3,7 @@
 ## Author: Andy Palmer (Aerthok - Defias Brotherhood EU)
 ## Notes: AddOn of the WCCC. Participate in Clubbing Competitions, view event/broadcast windows and more!
 ## IconTexture: Interface\AddOns\WCCCAddOn\assets\wccc-logo
-## Version: 1.7.18
+## Version: 1.8.0
 ## SavedVariables: WCCCDB
 ## Dependencies: Blizzard_Communities
 
@@ -24,6 +24,7 @@ Modules\ClubberPoints\ClubberPointsUI.lua
 
 #-- Module - Clubbing Competition
 Modules\ClubbingComp\ClubbingComp.lua
+Modules\ClubbingComp\ClubbingComp_Campfires.lua [AllowLoadGameType camelot][ExcludeLoadGameType standard, classic]
 Modules\ClubbingComp\Data\ClubbingCompData_Retail.lua [AllowLoadGameType standard]
 Modules\ClubbingComp\Data\ClubbingCompData_Forever.lua [AllowLoadGameType camelot][ExcludeLoadGameType standard, classic]
 Modules\ClubbingComp\ClubbingCompUI.lua

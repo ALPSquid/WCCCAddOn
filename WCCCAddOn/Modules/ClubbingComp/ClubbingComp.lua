@@ -133,8 +133,6 @@ local GUILDY_CLUBBED_MESSAGES =
     [4] = "{playerName} just showed {targetName} the {targetRace} what it means to be in the <WCCC>!",
 }
 
-local COMM_KEY_GUILDY_CLUBBED_WORGEN = "guildyClubbedWorgen"
-
 local clubbingCompData =
 {
     profile =
@@ -165,6 +163,18 @@ local clubbingCompData =
         hitTable =
         {
             -- [raceScoreType] = { [name] = { actualRace, hits = {time} }
+        },
+
+        ---@class CampfireHitData
+        ---@field worldX number @X coord the hit happened in World space
+        ---@field worldY number @Y coord the hit happened in World space
+        ---@field instanceID number @Instance ID of the continent the world coords are relative to.
+        ---@field hits number[] @Array of hit timestamps
+
+        ---@type table<string, CampfireHitData[]>
+        campfireHitTable =
+        {
+            -- [pvpType] = { { worldX, worldY, instanceID, hits = {time} }}
         },
 
         frenzyData =
@@ -198,11 +208,15 @@ LibStub("AceEvent-3.0"):Embed(ClubbingComp)
 ClubbingComp.UNIT_CLUBBED_EVENT = ClubbingComp.moduleName .. "UNIT_CLUBBED_EVENT"
 ClubbingComp.activeFrenzyTimerID = nil
 
+ClubbingComp.COMM_KEY_GUILDY_CLUBBED_WORGEN = "guildyClubbedWorgen"
+ClubbingComp.COMM_KEY_GUILDY_CLUBBED_CAMPFIRE = "guildyClubbedCampfire"
+
 function ClubbingComp:InitializeModule()
     self:RegisterModuleSlashCommand("club", ClubbingComp.ClubCommand)
     self:PrintDebugMessage("Clubbing Competition module loaded.")
 
-    self:RegisterModuleComm(COMM_KEY_GUILDY_CLUBBED_WORGEN, ClubbingComp.OnGuildyClubbedWorgenCommReceived)
+    self:RegisterModuleComm(ClubbingComp.COMM_KEY_GUILDY_CLUBBED_WORGEN, ClubbingComp.OnGuildyClubbedWorgenCommReceived)
+    self:RegisterModuleComm(ClubbingComp.COMM_KEY_GUILDY_CLUBBED_CAMPFIRE, ClubbingComp.OnGuildyClubbedCampfireCommReceived)
 end
 
 function ClubbingComp:OnEnable()
@@ -278,9 +292,10 @@ function ClubbingComp:ClubCommand(args)
     end
 
     local _, targetRaceEn = UnitRace("target")
-    local _, targetFactionEn = UnitFactionGroup("target")
+    local targetFactionEn, _ = UnitFactionGroup("target")
     local targetName = ns.utils.GetPlayerFacingName("target")
     local targetGuild = GetGuildInfo("target")
+    local targetIsPlayer = UnitIsPlayer("target")
 
     local raceScoreData = self.RACES[targetRaceEn]
 
@@ -291,27 +306,53 @@ function ClubbingComp:ClubCommand(args)
         PlaySoundFile(SWING_SOUND, "SFX")
 
     elseif self:IsTargetInRange() then
-        -- If there was a valid target, then it's a success hit!
-        if (targetGuild ~= ns.utils.WCCC_GUILD_NAME and raceScoreData ~= nil and self:IsRaceClubbable(targetRaceEn)) or (targetGuild == ns.utils.WCCC_GUILD_NAME and self:IsGuildFrenzyActive()) then
-            self:PlayEmote("very forcefully clubs %t with " .. ns.utils.Pronoun(ns.consts.TENSE.POS) .. " [Worgen Cub Clubbing Club].",
-            SUCCESS_HIT_MESSAGES[math.random(1, #SUCCESS_HIT_MESSAGES)])
+        local isScoringTarget = (targetGuild ~= ns.utils.WCCC_GUILD_NAME and raceScoreData ~= nil and self:IsRaceClubbable(targetRaceEn))
+                or (targetGuild == ns.utils.WCCC_GUILD_NAME and self:IsGuildFrenzyActive())
+        local isCampfireTarget = (self.campfiresEnabled
+                and targetIsPlayer
+                and targetFactionEn == "Alliance"
+                and targetGuild ~= ns.utils.WCCC_GUILD_NAME
+                and ns.utils.isCampfireNearby()
+        )
+        -- If there was a valid target, then it's a successful hit!
+        if isScoringTarget or isCampfireTarget then
+            --self:PlayEmote("very forcefully clubs %t with " .. ns.utils.Pronoun(ns.consts.TENSE.POS) .. " [Worgen Cub Clubbing Club].",
+            --SUCCESS_HIT_MESSAGES[math.random(1, #SUCCESS_HIT_MESSAGES)])
             PlaySoundFile(SUCCESS_HIT_SOUND, "SFX")
 
             -- If the target is clubbable.
-            if self:HasRecentlyHit(targetName, targetRaceEn) == false then
-                -- Update score
-                local raceScore = self:GetRaceScore(targetRaceEn)
-                ClubberPoints:AddPoints(raceScore)
-                WCCCAD.UI:PrintAddOnMessage(format("You earned %s points! Current score: %s ", raceScore, ClubberPoints:GetOwnScore()))
+            if isScoringTarget then
+                if self:HasRecentlyHit(targetName, targetRaceEn) == false then
+                    -- Update score
+                    local raceScore = self:GetRaceScore(targetRaceEn)
+                    ClubberPoints:AddPoints(raceScore)
+                    WCCCAD.UI:PrintAddOnMessage(format("You earned %s points! Current score: %s ", raceScore, ClubberPoints:GetOwnScore()))
 
-                self:RegisterHit(targetName, targetRaceEn)
-                self.UI:UpdateHUD()
+                    self:RegisterHit(targetName, targetRaceEn)
+                    self.UI:UpdateHUD()
 
-                if raceScoreData.type == self.PRIMARY_RACE.type then
-                    self:SendGuildyClubbedWorgenComm(targetName, raceScoreData.name)
+                    if raceScoreData.type == self.PRIMARY_RACE.type then
+                        self:SendGuildyClubbedWorgenComm(targetName, raceScoreData.name)
+                    end
+                else
+                    WCCCAD.UI:PrintAddOnMessage("You've already clubbed "..targetName.." recently, so won't earn any points.")
                 end
-            else
-                WCCCAD.UI:PrintAddOnMessage("You've already clubbed "..targetName.." recently, so won't earn any points.")
+            end
+            -- Campfire hits
+            if isCampfireTarget then
+                local campfireVerb = self:GetCampfireHitVerb()
+                if self:HasRecentlyHitNearbyCampfire() == false then
+                    local campfireScore = self:GetCampfireScore()
+                    if campfireScore > 0 then
+                        ClubberPoints:AddPoints(campfireScore)
+                        WCCCAD.UI:PrintAddOnMessage(format("You earned %s points! Current score: %s ", campfireScore, ClubberPoints:GetOwnScore()))
+                        self:RegisterNearbyCampfireHit()
+                        self.UI:UpdateHUD()
+                        self:SendGuildyClubbedCampfireComm()
+                    end
+                else
+                    WCCCAD.UI:PrintAddOnMessage("You recently "..campfireVerb.." a campfire near this location, so won't earn any points.")
+                end
             end
 
          -- Otherwise, if there wasn't a valid target but the target is in range, then it's a bog standard emote hit.
@@ -453,7 +494,7 @@ function ClubbingComp:SendGuildyClubbedWorgenComm(targetName, targetRaceName)
         playerLoc = playerLoc
     }
 
-    self:SendModuleComm(COMM_KEY_GUILDY_CLUBBED_WORGEN, data, ns.consts.CHAT_CHANNEL.GUILD)
+    self:SendModuleComm(ClubbingComp.COMM_KEY_GUILDY_CLUBBED_WORGEN, data, ns.consts.CHAT_CHANNEL.GUILD)
 end
 
 function ClubbingComp:OnGuildyClubbedWorgenCommReceived(data)
@@ -627,7 +668,8 @@ function ClubbingComp:StartNewSeason(seasonRace, updateTimestamp)
             end
         end
     end
-    self:PrintDebugMessage("Pruned hit table, new score: "..ClubberPoints:GetOwnScore(playerScore))
+    self:PrintDebugMessage("Pruned hit table, new score: "..ClubberPoints:GetOwnScore())
+    self:PruneCampfireHitDB()
 
     self.UI:UpdateHUD()
     WCCCAD.UI:PrintAddOnMessage("A new season has started! Good luck in " .. self:GetRaceScoreData(seasonRace).name .. " Season!")

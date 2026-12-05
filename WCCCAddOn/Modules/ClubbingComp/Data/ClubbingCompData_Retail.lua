@@ -173,3 +173,12 @@ ClubbingComp.RACES["HighmountainTauren"] = ClubbingComp.RACES["Tauren"]
 ClubbingComp.RACES["ZandalariTroll"] = ClubbingComp.RACES["Troll"]
 
 ClubbingComp.PRIMARY_RACE = ClubbingComp.RACES["Worgen"]
+
+ClubbingComp.CAMPFIRE_PVP_TYPES =
+{
+    ["default"] =
+    {
+        verb = "claimed",
+        score = 1
+    }
+}

@@ -218,6 +218,17 @@ ns.utils.isValidPlayerGUID = function(GUID)
     return GUID:match(pattern) ~= nil
 end
 
+--- Returns true if the player is near a campfire on Forever.
+ns.utils.isCampfireNearby = function()
+    if WOW_PROJECT_ID ~= WOW_PROJECT_CAMELOT then
+        return false
+    end
+    if C_UnitAuras.GetPlayerAuraBySpellID(1283391) then
+        return true
+    end
+    return false
+end
+
 ---
 --- Checks table for valid GUID keys. If invalid keys are found, the entry is removed from the table.
 --- If each table value is a table with a .GUID attribute, these can also be checked against the key.

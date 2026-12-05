@@ -133,13 +133,22 @@ local CLUBBINGCOMP_UI_CONFIG =
                             order = 1.03
                         },
 
+                        hitCountCampfires =
+                        {
+                            type = "description",
+                            fontSize = "medium",
+                            name = function() return ClubbingComp.UI:GetCampfiresClubbedCountDisplayString() end,
+                            hidden = function() return not ClubbingComp.campfiresEnabled end,
+                            order = 1.04
+                        },
+
                         hitCountDescription =
                         {
                             type = "description",
                             fontSize = "small",
                             name = "Hit counts show the current season races and don't show frenzy multipliers or non-season frenzy races (these still count to your total score).",
-                            order = 1.09
-                        }, 
+                            order = 1.08
+                        },
 
                         reportSeasonButtons = 
                         {
@@ -841,6 +850,15 @@ function ClubbingComp_UI:GetRaceClubbedCountDisplayString(race)
     local raceScore = ClubbingComp:GetRaceScore(race)
 
     return format("%s Clubbed: %i = %ipts (%i each)", raceScoreData.pluralName, hitCount, hitCount * raceScore, raceScore)
+end
+
+function ClubbingComp_UI:GetCampfiresClubbedCountDisplayString()
+    local strings = {}
+    for pvpType, data in pairs(ClubbingComp.CAMPFIRE_PVP_TYPES) do
+        local hitCount = ClubbingComp:GetCampfireHitCount(pvpType)
+        table.insert(strings, format("Campfires %s: %i = %ipts (%i each)", data.verb:gsub("^%l", string.upper), hitCount, hitCount * data.score, data.score))
+    end
+    return table.concat(strings, "\n")
 end
 
 --region Top Clubbers UI Controls

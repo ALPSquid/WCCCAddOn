@@ -9,6 +9,7 @@ local ClubbingComp = WCCCAD:GetModule("WCCC_ClubbingCompetition")
 ---@type table<number, boolean> @Table of restricted zones.
 ClubbingComp.RESTRICTED_ZONES =
 {
+
 }
 
 ---@type table<string, RaceData> @Table of in-game race IDs to RaceData.
@@ -58,3 +59,23 @@ ClubbingComp.RACES =
 --ClubbingComp.RACES["Skyborne"] = ClubbingComp.RACES["NightElf"]
 
 ClubbingComp.PRIMARY_RACE = ClubbingComp.RACES["Gnome"]
+
+-- Campfires for C_PvP.GetZonePVPInfo() types
+ClubbingComp.CAMPFIRE_PVP_TYPES =
+{
+    ["default"] =
+    {
+        verb = "claimed",
+        score = 2
+    },
+    ["friendly"] =
+    {
+        verb = "defended",
+        score = 5
+    },
+    ["hostile"] =
+    {
+        verb = "assaulted",
+        score = 12
+    }
+}
